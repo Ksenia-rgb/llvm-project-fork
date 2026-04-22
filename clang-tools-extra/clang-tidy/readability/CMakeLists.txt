@@ -15,6 +15,11 @@ add_clang_library(clangTidyReadabilityModule STATIC
   ContainerDataPointerCheck.cpp
   ContainerSizeEmptyCheck.cpp
   ConvertMemberFunctionsToStaticCheck.cpp
+  CustomAvoidRawPointersCheck.cpp
+  CustomAvoidStdContainersCheck.cpp
+  CustomBoolPrefixCheck.cpp
+  CustomReturnBoolForPredicateCheck.cpp
+  CustomTestRgbCheck.cpp
   DeleteNullPointerCheck.cpp
   DuplicateIncludeCheck.cpp
   ElseAfterReturnCheck.cpp

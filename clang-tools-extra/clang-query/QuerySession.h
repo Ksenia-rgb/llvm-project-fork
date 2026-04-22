@@ -41,6 +41,7 @@ public:
 
   TraversalKind TK;
   llvm::StringMap<ast_matchers::dynamic::VariantValue> NamedValues;
+  llvm::StringMap<std::string> NamedStrValues;
 };
 
 } // namespace query

@@ -13,6 +13,7 @@
 #include "clang/ASTMatchers/Dynamic/VariantValue.h"
 #include "llvm/ADT/IntrusiveRefCntPtr.h"
 #include <string>
+#include <regex>
 
 namespace clang {
 namespace query {
@@ -31,7 +32,11 @@ enum QueryKind {
   QK_EnableOutputKind,
   QK_DisableOutputKind,
   QK_Quit,
-  QK_File
+  QK_File,
+  QK_Checker,
+  QK_Fixit,
+  QK_CheckerHelp,
+  QK_FixitHelp
 };
 
 class QuerySession;
@@ -100,12 +105,13 @@ struct MatchQuery : Query {
 };
 
 struct LetQuery : Query {
-  LetQuery(StringRef Name, const ast_matchers::dynamic::VariantValue &Value)
-      : Query(QK_Let), Name(Name), Value(Value) {}
+  LetQuery(StringRef Name, const ast_matchers::dynamic::VariantValue &Value, StringRef Source = "")
+      : Query(QK_Let), Name(Name), Value(Value), Source(Source) {}
   bool run(llvm::raw_ostream &OS, QuerySession &QS) const override;
 
   std::string Name;
   ast_matchers::dynamic::VariantValue Value;
+  std::string Source;
 
   static bool classof(const Query *Q) { return Q->Kind == QK_Let; }
 };
@@ -201,6 +207,85 @@ struct FileQuery : Query {
 private:
   std::string File;
   std::optional<std::string> Prefix;
+};
+
+struct CheckerQuery : Query {
+  CheckerQuery(StringRef Module, StringRef Name,
+      StringRef Matcher, StringRef Callback, StringRef Message):
+    Query(QK_Checker),
+    Module(Module),
+    Name(Name),
+    Matcher(Matcher),
+    Callback(Callback),
+    Message(Message)
+  {
+    std::string Prefix = "custom-";
+    std::regex PrefixRegex(R"(^custom-[a-zA-Z-]*)");
+    if (!std::regex_match(this->Name, PrefixRegex)) {
+      this->Name = Prefix + this->Name;
+    }
+  }
+
+  static const llvm::StringMap<std::string> MatcherType;
+  static const llvm::StringMap<std::vector<std::string>> MatcherMethod;
+  static const llvm::StringMap<std::string> MethodChainReturnType;
+  static std::string ExtraToolsPath;
+
+  bool run(llvm::raw_ostream &OS, QuerySession &QS) const override;
+
+  static bool classof(const Query *Q) { return Q->Kind == QK_Checker; }
+
+private:
+  std::string Module;
+  std::string Name;
+  std::string Matcher;
+  std::string Callback;
+  std::string Message;
+};
+
+struct FixitQuery : Query {
+  FixitQuery(StringRef Module, StringRef Name,
+      StringRef Solve, StringRef Location, StringRef Code, StringRef Note):
+    Query(QK_Fixit),
+    Module(Module),
+    Name(Name),
+    Solve(Solve),
+    Location(Location),
+    Code(Code),
+    Note(Note)
+  {
+    std::string Prefix = "custom-";
+    std::regex PrefixRegex(R"(^custom-[a-zA-Z-]*)");
+    if (!std::regex_match(this->Name, PrefixRegex)) {
+      this->Name = Prefix + this->Name;
+    }
+  }
+
+  bool run(llvm::raw_ostream &OS, QuerySession &QS) const override;
+
+  static bool classof(const Query *Q) { return Q->Kind == QK_Fixit; }
+
+private:
+  std::string Module;
+  std::string Name;
+  std::string Solve;
+  std::string Location;
+  std::string Code;
+  std::string Note;
+};
+
+struct CheckerHelpQuery : Query {
+  CheckerHelpQuery() : Query(QK_CheckerHelp) {}
+  bool run(llvm::raw_ostream &OS, QuerySession &QS) const override;
+
+  static bool classof(const Query *Q) { return Q->Kind == QK_CheckerHelp; }
+};
+
+struct FixitHelpQuery : Query {
+  FixitHelpQuery() : Query(QK_FixitHelp) {}
+  bool run(llvm::raw_ostream &OS, QuerySession &QS) const override;
+
+  static bool classof(const Query *Q) { return Q->Kind == QK_FixitHelp; }
 };
 
 } // namespace query

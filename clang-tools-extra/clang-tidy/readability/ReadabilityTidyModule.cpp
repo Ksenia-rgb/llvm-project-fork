@@ -19,6 +19,11 @@
 #include "ContainerDataPointerCheck.h"
 #include "ContainerSizeEmptyCheck.h"
 #include "ConvertMemberFunctionsToStaticCheck.h"
+#include "CustomAvoidRawPointersCheck.h"
+#include "CustomAvoidStdContainersCheck.h"
+#include "CustomBoolPrefixCheck.h"
+#include "CustomReturnBoolForPredicateCheck.h"
+#include "CustomTestRgbCheck.h"
 #include "DeleteNullPointerCheck.h"
 #include "DuplicateIncludeCheck.h"
 #include "ElseAfterReturnCheck.h"
@@ -96,6 +101,16 @@ public:
         "readability-container-size-empty");
     CheckFactories.registerCheck<ConvertMemberFunctionsToStaticCheck>(
         "readability-convert-member-functions-to-static");
+    CheckFactories.registerCheck<CustomAvoidRawPointersCheck>(
+        "readability-custom-avoid-raw-pointers");
+    CheckFactories.registerCheck<CustomAvoidStdContainersCheck>(
+        "readability-custom-avoid-std-containers");
+    CheckFactories.registerCheck<CustomCustomBoolPrefixCheck>(
+        "readability-custom-bool-prefix");
+    CheckFactories.registerCheck<CustomReturnBoolForPredicateCheck>(
+        "readability-custom-return-bool-for-predicate");
+    CheckFactories.registerCheck<CustomTestRgbCheck>(
+        "readability-custom-test-rgb");
     CheckFactories.registerCheck<DeleteNullPointerCheck>(
         "readability-delete-null-pointer");
     CheckFactories.registerCheck<DuplicateIncludeCheck>(

@@ -154,6 +154,31 @@ New checks
   Suggests insertion of ``std::move(...)`` to turn copy assignment operator
   calls into move assignment ones, when deemed valid and profitable.
 
+- New :doc:`readability-custom-avoid-raw-pointers
+  <clang-tidy/checks/readability/custom-avoid-raw-pointers>` check.
+
+  FIXME: Write a short description.
+
+- New :doc:`readability-custom-avoid-std-containers
+  <clang-tidy/checks/readability/custom-avoid-std-containers>` check.
+
+  FIXME: Write a short description.
+
+- New :doc:`readability-custom-bool-prefix
+  <clang-tidy/checks/readability/custom-bool-prefix>` check.
+
+  FIXME: Write a short description.
+
+- New :doc:`readability-custom-return-bool-for-predicate
+  <clang-tidy/checks/readability/custom-return-bool-for-predicate>` check.
+
+  FIXME: Write a short description.
+
+- New :doc:`readability-custom-test-rgb
+  <clang-tidy/checks/readability/custom-test-rgb>` check.
+
+  FIXME: Write a short description.
+
 - New :doc:`readability-trailing-comma
   <clang-tidy/checks/readability/trailing-comma>` check.
 
