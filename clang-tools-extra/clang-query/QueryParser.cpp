@@ -15,6 +15,7 @@
 #include "llvm/ADT/StringSwitch.h"
 #include <optional>
 #include <set>
+#include <filesystem>
 
 using namespace llvm;
 using namespace clang::ast_matchers::dynamic;
@@ -44,6 +45,22 @@ StringRef QueryParser::lexWord() {
 
   Line = Line.drop_front(Word.size());
   return Word;
+}
+
+StringRef QueryParser::lexPhrase()
+{
+  StringRef Phrase;
+  if (Line.front() == '\'') {
+    Phrase = Line.drop_front(1).take_until([](char c) { return c == '\''; });
+    Line = Line.drop_front(Phrase.size() + 1);
+    if (Line.front() != '\'' || Phrase.back() == ' ') {
+      return "";
+    }
+    Line = Line.drop_front(1);
+  } else {
+    Phrase = lexWord();
+  }
+  return Phrase;
 }
 
 // This is the StringSwitch-alike used by lexOrCompleteWord below. See that
@@ -174,7 +191,12 @@ enum ParsedQueryKind {
   PQK_Quit,
   PQK_Enable,
   PQK_Disable,
-  PQK_File
+  PQK_File,
+  PQK_Checker,
+  PQK_Fixit,
+  PQK_Script,
+  PQK_CheckerHelp,
+  PQK_FixitHelp
 };
 
 enum ParsedQueryVariable {
@@ -222,6 +244,11 @@ QueryRef QueryParser::doParse() {
                               .Case("unlet", PQK_Unlet)
                               .Case("f", PQK_File, /*IsCompletion=*/false)
                               .Case("file", PQK_File)
+                              .Case("checker", PQK_Checker)
+                              .Case("fixit", PQK_Fixit)
+                              .Case("script", PQK_Script)
+                              .Case("checker_help", PQK_CheckerHelp)
+                              .Case("fixit_help", PQK_FixitHelp)
                               .Default(PQK_Invalid);
 
   switch (QKind) {
@@ -248,6 +275,7 @@ QueryRef QueryParser::doParse() {
     if (CompletionPos)
       return completeMatcherExpression();
 
+    StringRef Source = Line.trim();
     Diagnostics Diag;
     ast_matchers::dynamic::VariantValue Value;
     if (!Parser::parseExpression(Line, nullptr, &QS.NamedValues, &Value,
@@ -255,7 +283,7 @@ QueryRef QueryParser::doParse() {
       return makeInvalidQueryFromDiagnostics(Diag);
     }
 
-    auto *Q = new LetQuery(Name, Value);
+    auto *Q = new LetQuery(Name, Value, Source);
     Q->RemainingContent = Line;
     return Q;
   }
@@ -351,6 +379,115 @@ QueryRef QueryParser::doParse() {
 
   case PQK_File:
     return new FileQuery(Line);
+
+  case PQK_Checker: {
+    if (CheckerQuery::ExtraToolsPath == "null") {
+      return new InvalidQuery("enter script command before");
+    }
+    
+    StringRef Module = lexWord();
+    if (Module.empty() || Line.empty()) {
+      return new InvalidQuery("expected checker module");
+    }
+
+    Line = Line.trim();
+    StringRef Name = lexWord();
+    if (Name.empty() || Line.empty()) {
+      return new InvalidQuery("expected checker name");
+    }
+
+    Line = Line.trim();
+    StringRef Matcher = lexPhrase();
+    if (Matcher.empty() || Line.empty()) {
+      return new InvalidQuery("expected checker matcher");
+    }
+
+    Line = Line.trim();
+    StringRef Callback = lexPhrase();
+    if (Callback.empty()) {
+      return new InvalidQuery("expected checker callback (or null)");
+    }
+
+    StringRef Message = Line.trim().trim("'");
+    if (Message.empty()) {
+      return new InvalidQuery("expected checker message");
+    }
+
+    Diagnostics Diag;
+    StringRef OriginalMatcher = Matcher;
+    std::optional<DynTypedMatcher> MatcherParsed = Parser::parseMatcherExpression(
+        Matcher, nullptr, &QS.NamedValues, &Diag);
+    if (!MatcherParsed) {
+      return makeInvalidQueryFromDiagnostics(Diag);
+    }
+
+    return new CheckerQuery(Module, Name, OriginalMatcher, Callback, Message);
+  }
+
+  case PQK_Fixit: {
+    if (CheckerQuery::ExtraToolsPath == "null") {
+      return new InvalidQuery("enter script command before");
+    }
+
+    StringRef Module = lexWord();
+    if (Module.empty() || Line.empty()) {
+      return new InvalidQuery("expected checker module");
+    }
+
+    Line = Line.trim();
+    StringRef Name = lexWord();
+    if (Name.empty() || Line.empty()) {
+      return new InvalidQuery("expected checker name");
+    }
+
+    Line = Line.trim();
+    StringRef Solve = lexWord();
+    if (Solve.empty() || Line.empty()) {
+      return new InvalidQuery("expected fixit solve");
+    }
+
+    Line = Line.trim();
+    StringRef Location = lexPhrase();
+    if (Location.empty()) {
+      return new InvalidQuery("expected fixit location");
+    }
+
+    Line = Line.trim();
+    StringRef Code = lexPhrase();
+    if (Code.empty()) {
+      return new InvalidQuery("expected fixit code (or null)");
+    }
+
+    StringRef Note = Line.trim().trim("'");
+    if (Note.empty()) {
+      return new InvalidQuery("expected fixit note (or null)");
+    }
+
+    return new FixitQuery(Module, Name, Solve, Location, Code, Note);
+  }
+
+  case PQK_Script: {
+    namespace fs = std::filesystem;
+
+    std::error_code Err;
+    fs::path Path(Line.trim().str());
+    fs::directory_entry AbsoluteDir = fs::directory_entry(fs::absolute(Path, Err), Err);
+    if (Err.value() || !AbsoluteDir.exists()) {
+      return new InvalidQuery("no such file or directory");
+    }
+
+    CheckerQuery::ExtraToolsPath = AbsoluteDir.path().c_str();
+    
+    Line = Line.drop_until([](char c) { return c == '\n'; });
+    Line = Line.drop_while([](char c) { return c == '\n'; });
+    return doParse();
+  }
+
+  case PQK_CheckerHelp:
+    return new CheckerHelpQuery();
+
+  case PQK_FixitHelp:
+    return new FixitHelpQuery();
 
   case PQK_Invalid:
     return new InvalidQuery("unknown command: " + CommandStr);

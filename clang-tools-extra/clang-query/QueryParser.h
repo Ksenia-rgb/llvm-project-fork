@@ -39,6 +39,7 @@ private:
       : Line(Line), CompletionPos(nullptr), QS(QS) {}
 
   StringRef lexWord();
+  StringRef lexPhrase();
 
   template <typename T> struct LexOrCompleteWord;
 
